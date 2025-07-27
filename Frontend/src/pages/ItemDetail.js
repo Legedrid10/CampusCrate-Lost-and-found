@@ -24,7 +24,147 @@ const ItemDetail = () => {
     const [openReportDialog, setOpenReportDialog] = useState(false);
     const [description, setDescription] = useState('');
 
- 
+     useEffect(() => {
+        const fetchUserAndItem = async () => {
+            setLoading(true);
+            let currentUser = null;
+            try {
+                const profileRes = await axios.get('http://localhost:8080/api/auth/profile', { withCredentials: true });
+                currentUser = profileRes.data;
+                setUserInfo(currentUser);
+            } catch (error) {
+                console.log("Not logged in");
+            }
+
+            try {
+                const itemRes = await axios.get(`http://localhost:8080/api/items/${id}`);
+                setItem(itemRes.data);
+                if (currentUser && itemRes.data.postedBy._id === currentUser._id) {
+                    setIsOwner(true);
+                }
+            } catch (error) {
+                toast.error("Failed to fetch item details.");
+                navigate('/');
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchUserAndItem();
+    }, [id, navigate]);
+
+    useEffect(() => {
+        const fetchClaims = async () => {
+            if (isOwner) {
+                try {
+                    const { data } = await axios.get(`http://localhost:8080/api/claims/my-item-claims/${id}`, { withCredentials: true });
+                    setClaims(data);
+                } catch (error) {
+                    console.error("Failed to fetch claims:", error);
+                }
+            }
+        };
+        if (isOwner) fetchClaims();
+    }, [isOwner, id]);
+
+    
+    
+   const handleClaimSubmit = async () => {
+    // Check if the claim answer is provided
+    if (!claimAnswer) {
+        return toast.error("Please provide an answer.");
+    }
+
+    console.log("Submitting claim with answer:", claimAnswer);
+
+    // const handleOpenReportDialog = () => {
+    //     setOpenReportDialog(true);
+    // };
+
+    // const handleCloseReportDialog = () => {
+    //     setOpenReportDialog(false);
+    // };
+
+   
+    
+
+
+
+
+    try {
+        // Send the claim submission request to the backend
+        const response = await axios.post(
+            'http://localhost:8080/api/claims',
+            { 
+                itemId: id, 
+                claimAnswer: claimAnswer, // Ensure claimAnswer is passed properly
+                message: "Claim submission message"  // Optional, you can add any message
+            },
+            { withCredentials: true } // Include credentials for JWT token
+        );
+        
+        // Show success message
+        toast.success('Claim submitted!');
+        setOpenClaimDialog(false); // Close the claim dialog
+        setClaimAnswer(''); // Clear the claim answer field
+    } catch (error) {
+        // Log error and show failure message
+        console.log("Error submitting claim:", error);
+        toast.error(error.response?.data?.message || "Failed to submit claim.");
+    }
+};
+    
+
+    const handleClaimStatusUpdate = async (claimId, status) => {
+        console.log(claimId);
+        try {
+            
+            await axios.patch(`http://localhost:8080/api/claims/${claimId}/status`, { status }, { withCredentials: true });
+            toast.success(`Claim ${status}.`);
+            const { data } = await axios.get(`http://localhost:8080/api/claims/my-item-claims/${id}`, { withCredentials: true });
+            setClaims(data);
+            const { data: itemData } = await axios.get(`http://localhost:8080/api/items/${id}`);
+            setItem(itemData);
+        } catch (error) { toast.error("Failed to update claim status."); }
+    };
+
+    const handleMarkAsReturned = async () => {
+        const approvedClaim = claims.find(c => c.status === 'approved');
+        if (!approvedClaim) return toast.error("An approved claim is required.");
+        try {
+            await axios.patch(`http://localhost:8080/api/items/${id}/return`, { claimId: approvedClaim._id }, { withCredentials: true });
+            toast.success("Item marked as returned!");
+            navigate('/');
+        } catch (error) { toast.error(error.response?.data?.message || "Failed to mark as returned."); }
+    };
+    
+    if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', mt: 5 }}><CircularProgress /></Box>;
+    if (!item) return <Typography>Item not found.</Typography>;
+
+    const isClaimable = item.status === 'active' && userInfo && !isOwner;
+
+
+
+      const handleReportSubmit = async () => {
+    if (!description) {
+      toast.error('Please provide a description for the report.');
+      return;
+    }
+
+    try {
+
+        console.log("aagye!1");
+      await axios.post(
+        `http://localhost:8080/api/items/${item._id}/report`,
+        { description },
+        { withCredentials: true }
+      );
+      toast.success('Report submitted successfully!');
+      setOpenReportDialog(false);
+    } catch (error) {
+      toast.error('Failed to submit the report.');
+    }
+  };
+
     return (
         <>
         <Grid container spacing={4}>

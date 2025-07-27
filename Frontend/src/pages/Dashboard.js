@@ -18,6 +18,92 @@ const Dashboard = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [message, setMessage] = useState('');
 
+    useEffect(() => {
+        const fetchItems = async () => {
+            setLoading(true);
+            try {
+                let url = `http://localhost:8080/api/items?type=${tabValue}`;
+                if (category && category !== 'all') url += `&category=${category}`;
+                if (searchTerm) url += `&search=${searchTerm}`;
+
+                const { data } = await axios.get(url);
+                setItems(data);
+            } catch (error) {
+                console.error("Failed to fetch items:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+         const fetchMyListedItems = async () => {
+            try {
+                const { data } = await axios.get('http://localhost:8080/api/items/my-listed-items', { withCredentials: true });
+                setMyListedItems(data);  // Set the user's listed items
+            } catch (error) {
+                console.error("Failed to fetch listed items:", error);
+            }
+        };
+
+        const fetchMyClaims = async () => {
+            try {
+                const { data } = await axios.get('http://localhost:8080/api/claims/my-claims', { withCredentials: true });
+                console.log(data);
+                setMyClaims(data);
+            } catch (error) {
+                console.error("Failed to fetch claims:", error);
+            }
+        };
+        
+        
+        const debounceFetch = setTimeout(() => {
+            fetchItems();
+            fetchMyListedItems();
+            fetchMyClaims();
+
+
+        }, 300);
+
+        return () => clearTimeout(debounceFetch);
+    }, [tabValue, category, searchTerm]);
+
+    const handleTabChange = (event, newValue) => {
+        setTabValue(newValue);
+    };
+    const handleEditClaim = (claim) => {
+
+        setClaimAnswer(claim.claimantAnswer);
+        setMessage(claim.message);
+        setEditClaim(claim);
+        setOpenEditDialog(true);
+    };
+
+    const handleDeleteClaim = async (claimId) => {
+        try {
+            await axios.delete(`http://localhost:8080/api/claims/delete-claim/${claimId}`, { withCredentials: true });
+            setMyClaims(myClaims.filter(claim => claim._id !== claimId));  // Remove deleted claim from state
+            alert('Claim deleted successfully');
+        } catch (error) {
+            alert('Failed to delete claim');
+        }
+    };
+
+     const handleEditSubmit = async () => {
+        try {
+            await axios.patch(
+                `http://localhost:8080/api/claims/edit-claim/${editClaim._id}`,
+                { claimantAnswer: claimAnswer, message: message },
+                { withCredentials: true }
+            );
+            setMyClaims(myClaims.map(claim => (claim._id === editClaim._id ? { ...claim, claimAnswer, message } : claim)));
+            setOpenEditDialog(false);
+            alert('Claim updated successfully');
+        } catch (error) {
+            alert('Failed to update claim');
+        }
+    };
+
+    const categories = ["All", "ID Card", "Electronics", "Bottle", "Book", "Clothing", "Other"];
+
+
 
 
     return (
