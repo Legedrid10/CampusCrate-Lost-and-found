@@ -18,6 +18,117 @@ const AdminDashboard = () => {
    // const [loading, setLoading] = useState(true);
     const navigate = useNavigate();
 
+        const fetchData = async () => {
+        console.log("entry!!");
+        try {
+            await axios.get('http://localhost:8080/api/auth/profile', { withCredentials: true });
+            const [itemsRes, usersRes] = await Promise.all([
+                axios.get('http://localhost:8080/api/admin/items', { withCredentials: true }),
+                axios.get('http://localhost:8080/api/admin/users', { withCredentials: true })
+            ]);
+            console.log("Hlwww",itemsRes.data);
+            setItems(itemsRes.data);
+            setUsers(usersRes.data);
+        } catch (error) {
+            toast.error(error.response?.status === 403 ? "Access Denied: Admins only." : "Failed to fetch data.");
+            navigate('/');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // added -1 
+        const fetchReports = async () => {
+      try {
+        const { data } = await axios.get('http://localhost:8080/api/admin/reports', { withCredentials: true });
+        console.log("punjabii",data);
+        setReports(data);
+      } catch (error) {
+        console.error('Failed to fetch reports:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+      useEffect(() => {
+    fetchReports();
+  }, []);
+
+    useEffect(() => {
+        fetchData();
+    }, [navigate]);
+    
+    const handleTabChange = (event, newValue) => setTabValue(newValue);
+
+    const handleApproveItem = async (id) => {
+    try {
+        console.log('Approving item with ID:', id);
+        const response = await axios.patch(
+            `http://localhost:8080/api/admin/items/${id}/approve`, 
+            {}, // No body needed, just confirm approval (you can also pass other data if needed)
+            { withCredentials: true }
+        );
+        toast.success("Item approved!");
+        fetchData(); // Refresh data after approval
+        console.log('Approval response:', response);
+    } catch (error) {
+        toast.error("Failed to approve item.");
+        console.log('Error approving item:', error);
+    }
+};
+
+    
+    const handleDeleteItem = async (id) => {
+        if (window.confirm("Delete this item post?")) {
+            try {
+                console.log(id);
+               // await axios.delete(`http://localhost:8080/api/admin/items/${id}`, { withCredentials: true });
+                toast.success("Item deleted!");
+                fetchData();
+            } catch (error) { toast.error("Failed to delete item."); }
+        }
+    };
+
+    const handleToggleBlockUser = async (id) => {
+        try {
+            const user = users.find(u => u._id === id);
+            await axios.patch(`http://localhost:8080/api/admin/users/${id}/block`, {}, { withCredentials: true });
+            toast.success(`User ${user.isBlocked ? 'unblocked' : 'blocked'}!`);
+            fetchData();
+        } catch (error) { toast.error("Action failed."); }
+
+
+
+    };
+
+    //added
+
+     const handleUpdateStatus = async (reportId, status) => {
+    try {
+      await axios.patch(`http://localhost:8080/api/admin/reports/${reportId}/status`, { status }, { withCredentials: true });
+      
+      console.log("wassup!1");
+      setReports((prevReports) => 
+        prevReports.map((report) =>
+          report._id === reportId ? { ...report, status } : report
+        )
+      );
+    } catch (error) {
+      console.error('Failed to update report status:', error);
+    }
+  };
+
+
+
+
+    if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', mt: 5 }}><CircularProgress /></Box>;
+
+    
+    
+    const pendingItems = items.filter(item => !item.isApproved);
+    const approvedItems = items.filter(item => item.isApproved);
+
+
     return (
         <Box>
             <Typography variant="h3" component="h1" gutterBottom>Admin Dashboard</Typography>
