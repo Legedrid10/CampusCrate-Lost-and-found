@@ -18,7 +18,48 @@ const PostItem = ({ userInfo }) => {
   const [errors, setErrors] = useState({});
   
   const categories = ["ID Card", "Electronics", "Bottle", "Book", "Clothing", "Other"];
+  
+  useEffect(() => {
+    if (!userInfo) {
+      toast.error("You must be logged in to post an item.");
+      navigate('/login');
+    }
+  }, [userInfo, navigate]);
 
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setErrors({});
+
+    // Form validation
+    if (!formData.title || !formData.description || !formData.location || !formData.date) {
+      setErrors({ ...errors, form: 'All fields are required.' });
+      setLoading(false);
+      return;
+    }
+    //console.log("Helloww Baabu2!!");
+    const postData = new FormData();
+    postData.append('type', type);
+    Object.keys(formData).forEach(key => postData.append(key, formData[key]));
+    if (photo) postData.append('photo', photo);
+
+    try {
+      //console.log("Helloww Baabu!!");
+      await axios.post('http://localhost:8080/api/items', postData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        withCredentials: true,
+      });
+      toast.success(`Your ${type} item report has been submitted for approval!`);
+      navigate('/');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to post item.');
+      setLoading(false);
+    }
+  };
 
   return (
     <Box sx={{ maxWidth: 900, margin: 'auto', padding: 3, backgroundColor: 'background.paper', borderRadius: 2, boxShadow: 3 }}>
